@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CDPL_Tactical_GCS_v2</title>
+    <style>
+        /* PROPRIETARY HUD STYLING - CDPL 2026 */
+        :root {
+            --primary-glow: #00f2ff;
+            --alert-red: #ff3300;
+            --warning-amber: #ffcc00;
+            --interface-bg: #05070a;
+            --panel-alpha: rgba(15, 20, 25, 0.9);
+        }
+
+        body {
+            background-color: var(--interface-bg);
+            color: var(--primary-glow);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .Interface-Frame {
+            display: grid;
+            grid-template-columns: 280px 1fr 280px;
+            grid-template-rows: auto 1fr auto;
+            gap: 20px;
+            height: 95vh;
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            padding: 15px;
+        }
+
+        /* --- HEADER SECTION --- */
+        .GCS-Header {
+            grid-column: 1 / 4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary-glow);
+            padding-bottom: 10px;
+        }
+
+        .Mission-Timer {
+            font-size: 1.8rem;
+            letter-spacing: 3px;
+            color: var(--warning-amber);
+        }
+
+        /* --- TELEMETRY PANELS --- */
+        .Data-Module {
+            background: var(--panel-alpha);
+            border: 1px solid var(--primary-glow);
+            padding: 15px;
+            position: relative;
+        }
+
+        .Module-Title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            opacity: 0.7;
+        }
+
+        .Digital-Readout {
+            font-size: 2.2rem;
+            font-weight: bold;
+            text-shadow: 0 0 8px var(--primary-glow);
+        }
+
+        /* --- CUSTOM RADAR SYSTEM --- */
+        .Tactical-Radar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 1px dashed rgba(0, 242, 255, 0.3);
+            position: relative;
+            background: radial-gradient(circle, rgba(0, 242, 255, 0.05) 0%, transparent 70%);
+        }
+
+        .Radar-Sweep {
+            width: 400px;
+            height: 400px;
+            border: 1px solid var(--primary-glow);
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .Radar-Sweep::after {
+            content: "";
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            top: 0; left: 50%;
+            background: linear-gradient(0deg, rgba(0, 242, 255, 0.2) 0%, transparent 100%);
+            transform-origin: bottom left;
+            animation: sweep-rotation 4s linear infinite;
+        }
+
+        /* --- INDICATORS --- */
+        .Fuel-Cell-Track {
+            height: 10px;
+            background: #1a1a1a;
+            width: 100%;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .Fuel-Level {
+            height: 100%;
+            background: var(--primary-glow);
+            transition: width 1s linear;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes sweep-rotation {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .Alert-Flash {
+            animation: flash-red 0.5s infinite;
+        }
+
+        @keyframes flash-red {
+            50% { color: var(--alert-red); border-color: var(--alert-red); }
+        }
+
+        .Log-Console {
+            grid-column: 1 / 4;
+            height: 100px;
+            background: #000;
+            padding: 10px;
+            font-size: 0.8rem;
+            color: #0f0;
+            overflow-y: hidden;
+            border: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+
+<div class="Interface-Frame" id="MainDisplay">
+    <header class="GCS-Header">
+        <div>CHAKRAVYUHA DYNAMICS // STREAM_OS_2.6</div>
+        <div class="Mission-Timer" id="Clock">T-30.00</div>
+        <div id="StatusLight" style="color: #0f0;">● LINK ACTIVE</div>
+    </header>
+
+    <div style="display: flex; flex-direction: column; gap: 15px;">
+        <div class="Data-Module">
+            <div class="Module-Title">ALTITUDE (AGL)</div>
+            <div id="AltVal" class="Digital-Readout">0.00</div>
+            <span>METERS</span>
+        </div>
+        
+        <div class="Data-Module">
+            <div class="Module-Title">VELOCITY</div>
+            <div id="SpeedVal" class="Digital-Readout">0.0</div>
+            <span>KM/H</span>
+        </div>
+
+        <div class="Data-Module">
+            <div class="Module-Title">POWER_CELL</div>
+            <div id="BatText">100%</div>
+            <div class="Fuel-Cell-Track">
+                <div class="Fuel-Level" id="BatBar" style="width: 100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="Tactical-Radar">
+        <div class="Radar-Sweep">
+            <div id="DroneBlip" style="position:absolute; color:white; font-size:1.5rem; transition: 1s;">🛸</div>
+        </div>
+        <div id="FinalMessage" style="position:absolute; font-size:3rem; display:none;">MISSION COMPLETE</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 15px;">
+        <div class="Data-Module">
+            <div class="Module-Title">COORDINATES (GPS)</div>
+            <div id="LatRead" style="font-size: 1.1rem;">LAT: --.----</div>
+            <div id="LonRead" style="font-size: 1.1rem;">LON: --.----</div>
+        </div>
+
+        <div class="Data-Module">
+            <div class="Module-Title">BEARING</div>
+            <div id="HeadVal" class="Digital-Readout">000°</div>
+        </div>
+    </div>
+
+    <div class="Log-Console" id="ConsoleOutput">
+        >> INITIALIZING CHAKRAVYUHA DYNAMICS KERNEL...<br>
+        >> UPLOADING TELEMETRY PACKET...<br>
+    </div>
+</div>
+
+<script>
+    // CORE TELEMETRY STATE
+    let epoch = 30;
+    let power = 100.0;
+    let ground_speed = 45.2;
+    let height = 150.5;
+    let latitude = 28.6139;
+    let longitude = 77.2090;
+
+    const consoleNode = document.getElementById('ConsoleOutput');
+
+    function pushLog(msg) {
+        const timestamp = new Date().toLocaleTimeString();
+        consoleNode.innerHTML = [${timestamp}] ${msg}<br> + consoleNode.innerHTML;
+    }
+
+    const telemetryLoop = setInterval(() => {
+        epoch--;
+
+        // Update Clock
+        document.getElementById('Clock').innerText = T-${epoch.toString().padStart(2, '0')}.00;
+
+        // 1. Simulate Physics (Smooth Variance)
+        height += (Math.random() * 4 - 2);
+        ground_speed += (Math.random() * 6 - 3);
+        if(ground_speed < 0) ground_speed = 0;
+        
+        power -= 0.6; // Constant discharge
+        
+        // GPS Drift simulation
+        latitude += (Math.random() * 0.0004 - 0.0002);
+        longitude += (Math.random() * 0.0004 - 0.0002);
+
+        // 2. UI Updates
+        document.getElementById('AltVal').innerText = height.toFixed(2);
+        document.getElementById('SpeedVal').innerText = ground_speed.toFixed(1);
+        document.getElementById('BatText').innerText = Math.floor(power) + "%";
+        document.getElementById('BatBar').style.width = power + "%";
+        
+        document.getElementById('LatRead').innerText = "LAT: " + latitude.toFixed(5);
+        document.getElementById('LonRead').innerText = "LON: " + longitude.toFixed(5);
+        document.getElementById('HeadVal').innerText = Math.floor(Math.random() * 360).toString().padStart(3, '0') + "°";
+
+        // 3. Move Visual Blip
+        const blip = document.getElementById('DroneBlip');
+        blip.style.left = (45 + Math.random() * 10) + "%";
+        blip.style.top = (45 + Math.random() * 10) + "%";
+
+        // 4. Critical Warnings
+        if(power < 25) {
+            document.getElementById('StatusLight').style.color = '#ff3300';
+            document.getElementById('StatusLight').classList.add('Alert-Flash');
+            pushLog("SYSTEM ALERT: CRITICAL POWER DEPLETION");
+        }
+
+        // 5. Termination Logic
+        if(epoch <= 0) {
+            clearInterval(telemetryLoop);
+            document.getElementById('FinalMessage').style.display = 'block';
+            document.getElementById('Clock').style.color = '#777';
+            pushLog("TELEMETRY STREAM TERMINATED: MISSION COMPLETE");
+        }
+    }, 1000);
+
+    pushLog("LINK ESTABLISHED: S-72 DRONE PROTOTYPE");
+</script>
+
+</body>
+</html>
